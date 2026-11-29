@@ -11,11 +11,14 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/CloseoutBoard.vue      督办销项缺件看板
 │   ├── src/data/modules.ts              18个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/closeout.py  销项缺件看板/结转/复核回执/补正签发
+│   ├── app/services/closeout.py 督办销项领域逻辑（材料版本、回执快照）
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
@@ -76,3 +79,31 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载各模块的业务规则。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 督办销项流程
+
+销项缺件看板（前端导航「销项缺件看板」，路由 `/closeout`）按督办单列出材料签发进度，
+覆盖“补正在途 → 跨班结转 → 销项复核回执 → 凭回执签发补正 → 结论回办”的完整闭环。
+销项数据独立存放在 `material_pack / closeout_review / shift_handover` 三张流程表中，
+不计入 18 个业务模块的统计与通用资源路由。
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/closeout/board` | 按督办单的缺件看板：版本签发进度、阶段、能否复核/结转 |
+| `POST /api/closeout/corrections` | 实验室/修复验收提交补正，按版本收件，报告与复测不同版则拒收 |
+| `POST /api/closeout/handovers` | 报告签发前申请当日结转，携带在途版本交下一班接续 |
+| `GET /api/closeout/handovers` | 结转队列（`only_open=true` 只看待接续） |
+| `POST /api/closeout/reviews` | 从缺件发起销项复核，仅可用已签发的同版完整材料 |
+| `GET /api/closeout/reviews` / `/{id}` | 回执列表与按办理时点的快照回查 |
+| `POST /api/closeout/issues` | 凭销项复核回执继续签发补正，到期后复核办结并回写整改进展 |
+| `GET /api/closeout/workbench/{restore_check|water_quality}` | 两处工作台的在途材料待办 |
+
+关键规则：
+
+- **同版材料**：每个 packet 绑定同一 `_material_version` 的验收报告与水质复测；
+  复核和签发都会再次交叉校验，禁止拼版。
+- **已收件不消失**：补正在期限前收件后即使验收未签发，也作为“已收件待签发”版本保留在材料包内。
+- **回执快照**：复核回执深拷贝当时的 packet、报告、复测与办理时点，后续材料流转不影响回查。
+- **阶段判定**：办理时点在整改期限内为「本轮办理/继续本轮」，超过期限为「到期后复核/开启到期后复核」；
+  到期后一轮签发完成即销项，并把结论写入整改进展交回督办整改。
+- **结转接续**：结转只搬运在途材料的办理责任；下一班完成签发后结转单自动置为「已接续」。

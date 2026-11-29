@@ -113,6 +113,8 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "所属水域": "太湖梅梁湾",
             "备注说明": "太湖梅梁湾中心采样点检测结果",
             "_sample_point_id": 1,
+            # 销项材料 M-0001 首报配套的水质复测结果，与 REST-0003 同版
+            "_material_id": 1, "_material_version": "v1",
         },
         {
             "id": 2, "status": "已确认", "pending": False, "abnormal": True,
@@ -158,6 +160,17 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "所属水域": "太湖梅梁湾",
             "备注说明": "定期检测，各项指标正常",
             "_sample_point_id": 1,
+        },
+        {
+            # O1 补正配套的水质复测：实验室在期限前提交，复测已确认但验收尚未签发
+            "id": 7, "status": "已确认", "pending": False, "abnormal": False,
+            "采样日期": "2026-12-04", "pH值": "7.4", "溶解氧": "7.0",
+            "氨氮浓度": "0.32", "登记编号": "WATE-0007",
+            "负责人": "陈九", "生效版本": "v2.0",
+            "所属水域": "长江南京段",
+            "备注说明": "督办O1补正复测结果，实验室期限到达前提交，待验收签发",
+            "_sample_point_id": 2,
+            "_material_id": 1, "_material_version": "v2",
         },
     ],
     # ============================================================
@@ -324,6 +337,7 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "生效版本": "v1.0",
             "备注说明": "排放记录DISC-0001超标触发，限期15天整改",
             "_discharge_rec_id": 1,
+            "_material_id": 1,
         },
         {
             "id": 2, "status": "已确认", "pending": False, "abnormal": True,
@@ -472,6 +486,22 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "备注说明": "太湖湖滨湿地修复验收通过",
             "_eco_restore_id": 3,
             "_restore_water": "太湖梅梁湾",
+            # 督办O1首轮已签发的完整验收材料，销项复核只允许引用此版
+            "_material_id": 1, "_material_version": "v1",
+        },
+        {
+            # O1 补正验收报告：修复验收页面已收件（待确认），但签发结果迟到
+            "id": 4, "status": "待确认", "pending": True, "abnormal": False,
+            "验收日期": "2026-12-04",
+            "水质复测": "pH7.4 DO7.0 NH3-N0.32",
+            "植被覆盖率": "88%",
+            "生态评分": "85",
+            "登记编号": "REST-0004", "负责人": "赵六",
+            "生效版本": "v2.0",
+            "备注说明": "督办O1补正验收，期限前已收件待签发，凭销项复核回执继续办理",
+            "_eco_restore_id": 3,
+            "_restore_water": "长江南京段",
+            "_material_id": 1, "_material_version": "v2",
         },
     ],
     # ============================================================
@@ -720,4 +750,50 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "备注说明": "可能涉及船舶漏油，需海事部门联合处置",
         },
     ],
+}
+
+
+# ============================================================
+# 督办销项流程数据（不进入 18 个业务模块列表，由销项服务单独维护）
+#   material_pack    按督办单归集的销项材料包，材料按版本不可变封存
+#   closeout_review  销项复核申请与回执，回执快照当时材料和办理时点
+#   shift_handover   跨班结转请求，保证在途材料能被下一班接续
+# ============================================================
+SEED_WORKFLOW: dict[str, list[dict[str, Any]]] = {
+    "material_pack": [
+        {
+            "id": 1,
+            "material_code": "M-0001",
+            "rectify_order_id": 1,
+            "rectify_code": "RECT-0001",
+            "owner": "李四",
+            "deadline": "2026-12-05",
+            "status": "在途",
+            "current_round": 1,
+            "packets": [
+                {
+                    "version": "v1",
+                    "round": 1,
+                    "restore_check_id": 3,
+                    "water_quality_id": 1,
+                    "issued_at": "2026-11-25 10:30:00",
+                    "received_at": "2026-11-25 10:30:00",
+                    "status": "已签发",
+                },
+                {
+                    # 实验室期限前提交的补正：修复验收已收件，签发结果迟到
+                    "version": "v2",
+                    "round": 1,
+                    "restore_check_id": 4,
+                    "water_quality_id": 7,
+                    "issued_at": None,
+                    "received_at": "2026-12-04 09:15:00",
+                    "status": "已收件待签发",
+                },
+            ],
+            "remark": "O1 首轮验收已签发；补正材料在途，待签发后继续本轮销项",
+        },
+    ],
+    "closeout_review": [],
+    "shift_handover": [],
 }
